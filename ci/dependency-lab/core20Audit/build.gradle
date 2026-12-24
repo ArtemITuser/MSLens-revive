@@ -1,0 +1,40 @@
+plugins {
+    id "com.android.library"
+}
+
+android {
+    namespace "com.artem.mslens.core20audit"
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+    defaultConfig { minSdk 24 }
+}
+
+dependencies {
+    // Audit-only: select Android variants; do not link this module into the Lens candidate.
+    implementation "androidx.core:core:1.20.0"
+    implementation "androidx.core:core-ktx:1.20.0"
+}
+
+tasks.register("copyResolvedBinaries") {
+    doLast {
+        def cfg = configurations.debugRuntimeClasspath
+        println("Core 1.20 Android variant attributes:")
+        cfg.attributes.keySet().each { key ->
+            println("  " + key.name + "=" + cfg.attributes.getAttribute(key))
+        }
+        def root = new File(buildDir, "resolved-binaries/core20Audit")
+        root.mkdirs()
+        def report = new File(root.parentFile, "resolved-artifacts.tsv")
+        def lines = ["group\tartifact\tversion\textension\tfile\tsize_bytes"]
+        cfg.resolvedConfiguration.resolvedArtifacts.each { artifact ->
+            def id = artifact.moduleVersion.id
+            def source = artifact.file
+            def ext = source.name.substring(source.name.lastIndexOf(".") + 1)
+            def safeName = id.group.replace(".", "_") + "__" + id.name + "__" + id.version + "." + ext
+            copy { from source; into root; rename { safeName } }
+            lines << [id.group, id.name, id.version, artifact.type, safeName, source.length()].join("\t")
+        }
+        report.text = lines.join("\n") + "\n"
+        println("Resolved Core 1.20 Android artifacts: " + (lines.size() - 1))
+    }
+}
