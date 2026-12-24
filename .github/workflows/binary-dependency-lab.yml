@@ -65,13 +65,13 @@ jobs:
           mkdir -p ../../out/dependency-lab
           cp app/build/outputs/apk/debug/app-debug.apk ../../out/dependency-lab/dependency-overlay-debug.apk
           cp app/build/reports/resolved-runtime-dependencies.tsv ../../out/dependency-lab/
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'classes[0-9]*\.dex$' > ../../out/dependency-lab/dex-members.txt
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'classes[0-9]*\\.dex$' > ../../out/dependency-lab/dex-members.txt
 
       - name: Preserve resolved Maven artifacts
         run: |
           mkdir -p out/maven-artifacts
-          find ~/.gradle/caches/modules-2/files-2.1 -type f \ 
-            \( -name '*.aar' -o -name '*.jar' \) -print0 | \
+          find ~/.gradle/caches/modules-2/files-2.1 -type f -print0 | \
+            grep -zE '\\.(aar|jar)$' | \
             tar --null -T - -czf out/maven-artifacts/resolved-aar-jar-cache.tar.gz
           sha256sum out/baseline/*.apk out/dependency-lab/* out/maven-artifacts/* > out/SHA256SUMS.txt
 
