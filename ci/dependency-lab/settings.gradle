@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MSLensBinaryDependencyLab"
-include(":app")
+include(":app", ":core20Audit")
