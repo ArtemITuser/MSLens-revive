@@ -32,14 +32,14 @@ jobs:
           packages: platform-tools
           accept-android-sdk-licenses: true
 
-      - name: Install Android 17 API 37 and build tools
+      - name: Install Android 36 and build tools
         run: |
-          sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
-      - name: Set up Gradle 9.3.1
+      - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.3.1"
+          gradle-version: "8.13"
 
       - name: Download exact public 20014 release base
         run: |
@@ -61,22 +61,26 @@ jobs:
         run: |
           python3 ci/rebuild_base.py 20014.apk out/baseline
 
-      - name: Resolve and D8 current stable dependencies
+      - name: Resolve official AAR/JAR files
         working-directory: ci/dependency-lab
         run: |
-          gradle --no-daemon --stacktrace :app:assembleDebug :app:writeResolvedDependencyReport
-          mkdir -p ../../out/dependency-lab
-          cp app/build/outputs/apk/debug/app-debug.apk ../../out/dependency-lab/dependency-overlay-debug.apk
-          cp app/build/reports/resolved-runtime-dependencies.tsv ../../out/dependency-lab/
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'classes[0-9]*\.dex$' > ../../out/dependency-lab/dex-members.txt
+          gradle --no-daemon --stacktrace :app:copyResolvedBinaries
+          mkdir -p ../../out/dependency-lab/resolved
+          cp -a app/build/resolved-binaries/. ../../out/dependency-lab/resolved/
 
-      - name: Preserve resolved Maven artifacts
+      - name: Extract and D8 official dependency bytecode
+        run: |
+          python3 ci/dependency-lab/extract_and_d8.py \
+            --resolved out/dependency-lab/resolved \
+            --android-jar "$ANDROID_HOME/platforms/android-36/android.jar" \
+            --d8 "$ANDROID_HOME/build-tools/36.0.0/d8" \
+            --output out/dependency-lab/d8
+
+      - name: Preserve Maven artifacts and checksums
         run: |
           mkdir -p out/maven-artifacts
-          find ~/.gradle/caches/modules-2/files-2.1 -type f -print0 | \
-            grep -zE '\.(aar|jar)$' | \
-            tar --null -T - -czf out/maven-artifacts/resolved-aar-jar-cache.tar.gz
-          sha256sum out/baseline/*.apk out/dependency-lab/* out/maven-artifacts/* > out/SHA256SUMS.txt
+          tar -czf out/maven-artifacts/official-aar-jar-binaries.tar.gz -C out/dependency-lab/resolved .
+          sha256sum out/baseline/*.apk out/dependency-lab/d8/dex/*/*.dex out/maven-artifacts/* > out/SHA256SUMS.txt
 
       - name: Upload reproducible audit bundle
         uses: actions/upload-artifact@v4
