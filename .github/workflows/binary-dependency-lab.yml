@@ -15,7 +15,7 @@ permissions:
 jobs:
   resolve-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout isolated lab branch
         uses: actions/checkout@v4
@@ -32,14 +32,14 @@ jobs:
           packages: platform-tools
           accept-android-sdk-licenses: true
 
-      - name: Install Android 36 and build tools
+      - name: Install Android 17 API 37 and build tools
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
 
-      - name: Set up Gradle 8.13
+      - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.13"
+          gradle-version: "9.3.1"
 
       - name: Download exact public 20014 release base
         run: |
