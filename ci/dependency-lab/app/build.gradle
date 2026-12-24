@@ -17,115 +17,80 @@ android {
     }
 }
 
-// These are detached resolvable configurations. We intentionally do not run
-// assembleDebug: AGP's AAR metadata gate rejects Core 1.20.0 at compileSdk 36.
-// The actual AAR/JAR bytecode is resolved and sent to D8 directly.
-configurations {
-    binaryUi {
-        canBeResolved = true
-        canBeConsumed = false
-        resolutionStrategy.force(
-            "androidx.core:core:1.19.1",
-            "androidx.core:core-ktx:1.19.1"
-        )
-    }
-    binaryData {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-    binaryCamera {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-    binaryIdentity {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-    latestApi37Audit {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-}
-
 dependencies {
-    // UI overlay candidates. Core is pinned to 1.19.1 because Core 1.20.0
-    // requires an SDK 37 toolchain that is not currently published by sdkmanager.
-    binaryUi "com.google.android.material:material:1.14.0"
-    binaryUi "androidx.appcompat:appcompat:1.8.0"
-    binaryUi "androidx.core:core:1.19.1"
-    binaryUi "androidx.core:core-ktx:1.19.1"
-    binaryUi "androidx.activity:activity:1.13.1"
-    binaryUi "androidx.activity:activity-ktx:1.13.1"
-    binaryUi "androidx.fragment:fragment:1.9.2"
-    binaryUi "androidx.fragment:fragment-ktx:1.9.2"
-    binaryUi "androidx.lifecycle:lifecycle-runtime:2.11.1"
-    binaryUi "androidx.lifecycle:lifecycle-runtime-ktx:2.11.1"
-    binaryUi "androidx.lifecycle:lifecycle-viewmodel:2.11.1"
-    binaryUi "androidx.lifecycle:lifecycle-livedata-core:2.11.1"
-    binaryUi "androidx.lifecycle:lifecycle-livedata-ktx:2.11.1"
-    binaryUi "androidx.lifecycle:lifecycle-process:2.11.1"
-    binaryUi "androidx.recyclerview:recyclerview:1.4.0"
-    binaryUi "androidx.customview:customview:1.2.0"
-    binaryUi "androidx.coordinatorlayout:coordinatorlayout:1.4.0"
-    binaryUi "androidx.webkit:webkit:1.18.0"
-    binaryUi "androidx.browser:browser:1.10.0"
-    binaryUi "androidx.emoji2:emoji2:1.7.0"
-    binaryUi "androidx.exifinterface:exifinterface:1.4.2"
-    binaryUi "androidx.tracing:tracing:2.0.5"
-    binaryUi "androidx.swiperefreshlayout:swiperefreshlayout:1.2.0"
+    // UI overlay candidates. Core 1.19.1 is the newest stable line accepted by API 36 toolchain.
+    implementation "com.google.android.material:material:1.14.0"
+    implementation "androidx.appcompat:appcompat:1.8.0"
+    implementation "androidx.core:core:1.19.1"
+    implementation "androidx.core:core-ktx:1.19.1"
+    implementation "androidx.activity:activity:1.13.1"
+    implementation "androidx.activity:activity-ktx:1.13.1"
+    implementation "androidx.fragment:fragment:1.9.2"
+    implementation "androidx.fragment:fragment-ktx:1.9.2"
+    implementation "androidx.lifecycle:lifecycle-runtime:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-viewmodel:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-livedata-core:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-livedata-ktx:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-process:2.11.1"
+    implementation "androidx.recyclerview:recyclerview:1.4.0"
+    implementation "androidx.customview:customview:1.2.0"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:1.4.0"
+    implementation "androidx.webkit:webkit:1.18.0"
+    implementation "androidx.browser:browser:1.10.0"
+    implementation "androidx.emoji2:emoji2:1.7.0"
+    implementation "androidx.exifinterface:exifinterface:1.4.2"
+    implementation "androidx.tracing:tracing:2.0.5"
+    implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.2.0"
 
-    // Persistent storage and background processing; analysed separately.
-    binaryData "androidx.work:work-runtime:2.12.0"
-    binaryData "androidx.work:work-runtime-ktx:2.12.0"
-    binaryData "androidx.room:room-runtime:2.8.5"
-    binaryData "androidx.room:room-ktx:2.8.5"
-    binaryData "androidx.sqlite:sqlite:2.7.1"
-    binaryData "androidx.sqlite:sqlite-framework:2.7.1"
-    binaryData "androidx.datastore:datastore-preferences:1.3.0"
-    binaryData "androidx.datastore:datastore-preferences-core:1.3.0"
+    // Persistent storage / background work.
+    implementation "androidx.work:work-runtime:2.12.0"
+    implementation "androidx.work:work-runtime-ktx:2.12.0"
+    implementation "androidx.room:room-runtime:2.8.5"
+    implementation "androidx.room:room-ktx:2.8.5"
+    implementation "androidx.sqlite:sqlite:2.7.1"
+    implementation "androidx.sqlite:sqlite-framework:2.7.1"
+    implementation "androidx.datastore:datastore-preferences:1.3.0"
 
-    // Stable CameraX line. 1.7.0 is a prerelease, not a production candidate.
-    binaryCamera "androidx.camera:camera-core:1.6.2"
-    binaryCamera "androidx.camera:camera-camera2:1.6.2"
-    binaryCamera "androidx.camera:camera-lifecycle:1.6.2"
-    binaryCamera "androidx.camera:camera-view:1.6.2"
+    // Stable CameraX line (1.7.0 remains prerelease).
+    implementation "androidx.camera:camera-core:1.6.2"
+    implementation "androidx.camera:camera-camera2:1.6.2"
+    implementation "androidx.camera:camera-lifecycle:1.6.2"
+    implementation "androidx.camera:camera-view:1.6.2"
 
-    // Identity and concurrency; kept separate due to broker and codegen links.
-    binaryIdentity "androidx.credentials:credentials:1.6.0"
-    binaryIdentity "androidx.credentials:credentials-play-services-auth:1.6.0"
-    binaryIdentity "com.google.dagger:dagger:2.61"
-    binaryIdentity "com.google.dagger:hilt-android:2.61"
-    binaryIdentity "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
-
-    // Latest Core candidate only for API 37 metadata/API inspection.
-    latestApi37Audit "androidx.core:core:1.20.0"
-    latestApi37Audit "androidx.core:core-ktx:1.20.0"
+    // Identity / DI / concurrency.
+    implementation "androidx.credentials:credentials:1.6.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+    implementation "com.google.dagger:dagger:2.61"
+    implementation "com.google.dagger:hilt-android:2.61"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
 }
 
 tasks.register("copyResolvedBinaries") {
     doLast {
-        def groups = ["binaryUi", "binaryData", "binaryCamera", "binaryIdentity", "latestApi37Audit"]
-        def root = new File(buildDir, "resolved-binaries")
+        def cfg = configurations.debugRuntimeClasspath
+        println("Android variant attributes:")
+        cfg.attributes.keySet().each { key ->
+            println("  " + key.name + "=" + cfg.attributes.getAttribute(key))
+        }
+
+        def root = new File(buildDir, "resolved-binaries/androidRuntime")
         root.mkdirs()
-        def report = new File(root, "resolved-artifacts.tsv")
-        def lines = ["configuration\tgroup\tartifact\tversion\textension\tfile\tsize_bytes"]
-        groups.each { groupName ->
-            def cfg = configurations.getByName(groupName)
-            def target = new File(root, groupName)
-            target.mkdirs()
-            cfg.resolvedConfiguration.resolvedArtifacts.each { artifact ->
-                def id = artifact.moduleVersion.id
-                def source = artifact.file
-                def safeName = id.group.replace(".", "_") + "__" + id.name + "__" + id.version + "." + source.name.substring(source.name.lastIndexOf(".") + 1)
-                copy {
-                    from source
-                    into target
-                    rename { safeName }
-                }
-                lines << [groupName, id.group, id.name, id.version, artifact.type, safeName, source.length()].join("\t")
+        def report = new File(root.parentFile, "resolved-artifacts.tsv")
+        def lines = ["group\tartifact\tversion\textension\tfile\tsize_bytes"]
+        cfg.resolvedConfiguration.resolvedArtifacts.each { artifact ->
+            def id = artifact.moduleVersion.id
+            def source = artifact.file
+            def ext = source.name.substring(source.name.lastIndexOf(".") + 1)
+            def safeName = id.group.replace(".", "_") + "__" + id.name + "__" + id.version + "." + ext
+            copy {
+                from source
+                into root
+                rename { safeName }
             }
+            lines << [id.group, id.name, id.version, artifact.type, safeName, source.length()].join("\t")
         }
         report.text = lines.join("\n") + "\n"
-        println("Resolved and copied " + (lines.size() - 1) + " AAR/JAR artifacts")
+        println("Resolved Android runtime artifacts: " + (lines.size() - 1))
     }
 }
