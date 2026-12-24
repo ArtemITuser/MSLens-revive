@@ -61,14 +61,17 @@ jobs:
         run: |
           python3 ci/rebuild_base.py 20014.apk out/baseline
 
-      - name: Resolve official AAR/JAR files
+      - name: Resolve Android-variant AAR/JAR files
         working-directory: ci/dependency-lab
         run: |
-          gradle --no-daemon --stacktrace :app:copyResolvedBinaries
-          mkdir -p ../../out/dependency-lab/resolved
-          cp -a app/build/resolved-binaries/. ../../out/dependency-lab/resolved/
+          gradle --no-daemon --stacktrace :app:copyResolvedBinaries :core20Audit:copyResolvedBinaries
+          mkdir -p ../../out/dependency-lab/resolved/androidRuntime ../../out/dependency-lab/resolved/core20Audit
+          cp -a app/build/resolved-binaries/androidRuntime/. ../../out/dependency-lab/resolved/androidRuntime/
+          cp app/build/resolved-binaries/resolved-artifacts.tsv ../../out/dependency-lab/resolved/androidRuntime-artifacts.tsv
+          cp -a core20Audit/build/resolved-binaries/core20Audit/. ../../out/dependency-lab/resolved/core20Audit/
+          cp core20Audit/build/resolved-binaries/resolved-artifacts.tsv ../../out/dependency-lab/resolved/core20Audit-artifacts.tsv
 
-      - name: Extract and D8 official dependency bytecode
+      - name: Extract and D8 Android variants
         run: |
           python3 ci/dependency-lab/extract_and_d8.py \
             --resolved out/dependency-lab/resolved \
@@ -79,7 +82,7 @@ jobs:
       - name: Preserve Maven artifacts and checksums
         run: |
           mkdir -p out/maven-artifacts
-          tar -czf out/maven-artifacts/official-aar-jar-binaries.tar.gz -C out/dependency-lab/resolved .
+          tar -czf out/maven-artifacts/official-android-aar-jar-binaries.tar.gz -C out/dependency-lab/resolved .
           sha256sum out/baseline/*.apk out/dependency-lab/d8/dex/*/*.dex out/maven-artifacts/* > out/SHA256SUMS.txt
 
       - name: Upload reproducible audit bundle
