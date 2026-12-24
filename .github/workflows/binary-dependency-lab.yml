@@ -1,0 +1,86 @@
+name: MS Lens binary dependency lab
+
+on:
+  push:
+    branches:
+      - binary-dependency-upgrade-lab
+    paths:
+      - "ci/**"
+      - ".github/workflows/binary-dependency-lab.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout isolated lab branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 36 and build tools
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Download exact public 20014 release base
+        run: |
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://github.com/ArtemITuser/MSLens-revive/releases/download/v16.0.20729.20014/MSLens_16.0.20729.20014_Revive_v1.5.0_unsigned.apk" \
+            --output 20014.apk
+          echo "ba66f29e9873a6e28036500d8291140ab6eac9a0d7c6adc72333a591e101fefc  20014.apk" | sha256sum --check
+
+      - name: Restore binary patcher bundle
+        run: |
+          mkdir -p ci/patchers
+          cat ci/patchers_*.txt | base64 --decode | tar -xz -C ci/patchers
+          test -f ci/patchers/arsc_parser_reference.py
+          test -f ci/patchers/build_mslens_20024.py
+          test -f ci/patchers/build_mslens_20025.py
+          test -f ci/patchers/build_mslens_20026.py
+
+      - name: Rebuild exact 20026 baseline from 20014
+        run: |
+          python3 ci/rebuild_base.py 20014.apk out/baseline
+
+      - name: Resolve and D8 current stable dependencies
+        working-directory: ci/dependency-lab
+        run: |
+          gradle --no-daemon --stacktrace :app:assembleDebug :app:writeResolvedDependencyReport
+          mkdir -p ../../out/dependency-lab
+          cp app/build/outputs/apk/debug/app-debug.apk ../../out/dependency-lab/dependency-overlay-debug.apk
+          cp app/build/reports/resolved-runtime-dependencies.tsv ../../out/dependency-lab/
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'classes[0-9]*\.dex$' > ../../out/dependency-lab/dex-members.txt
+
+      - name: Preserve resolved Maven artifacts
+        run: |
+          mkdir -p out/maven-artifacts
+          find ~/.gradle/caches/modules-2/files-2.1 -type f \ 
+            \( -name '*.aar' -o -name '*.jar' \) -print0 | \
+            tar --null -T - -czf out/maven-artifacts/resolved-aar-jar-cache.tar.gz
+          sha256sum out/baseline/*.apk out/dependency-lab/* out/maven-artifacts/* > out/SHA256SUMS.txt
+
+      - name: Upload reproducible audit bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: mslens-binary-dependency-lab
+          path: |
+            out/
+            20014.apk
+          if-no-files-found: error
+          retention-days: 14
