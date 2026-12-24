@@ -1,0 +1,86 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.artem.mslens.dependencyaudit"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.artem.mslens.dependencyaudit"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "dependency-audit"
+        multiDexEnabled true
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // UI foundation — latest stable as of 2026-12-24.
+    implementation "com.google.android.material:material:1.14.0"
+    implementation "androidx.appcompat:appcompat:1.8.0"
+    implementation "androidx.core:core:1.20.0"
+    implementation "androidx.activity:activity:1.13.1"
+    implementation "androidx.fragment:fragment:1.9.2"
+    implementation "androidx.lifecycle:lifecycle-runtime:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-viewmodel:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-livedata-core:2.11.1"
+    implementation "androidx.lifecycle:lifecycle-process:2.11.1"
+    implementation "androidx.recyclerview:recyclerview:1.4.0"
+    implementation "androidx.customview:customview:1.2.0"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:1.4.0"
+    implementation "androidx.webkit:webkit:1.18.0"
+    implementation "androidx.browser:browser:1.10.0"
+    implementation "androidx.emoji2:emoji2:1.7.0"
+    implementation "androidx.exifinterface:exifinterface:1.4.2"
+    implementation "androidx.tracing:tracing:2.0.5"
+
+    // Background work and persistence — resolved for analysis.
+    implementation "androidx.work:work-runtime:2.12.0"
+    implementation "androidx.work:work-runtime-ktx:2.12.0"
+    implementation "androidx.room:room-runtime:2.8.5"
+    implementation "androidx.sqlite:sqlite:2.7.1"
+    implementation "androidx.sqlite:sqlite-framework:2.7.1"
+    implementation "androidx.datastore:datastore-preferences:1.3.0"
+
+    // CameraX — latest stable; 1.7.0 is still a release candidate.
+    implementation "androidx.camera:camera-core:1.6.2"
+    implementation "androidx.camera:camera-camera2:1.6.2"
+    implementation "androidx.camera:camera-lifecycle:1.6.2"
+    implementation "androidx.camera:camera-view:1.6.2"
+
+    // Identity and runtime.
+    implementation "androidx.credentials:credentials:1.6.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+    implementation "com.google.dagger:dagger:2.61"
+    implementation "com.google.dagger:hilt-android:2.61"
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
+}
+
+tasks.register("writeResolvedDependencyReport") {
+    doLast {
+        def out = new File(buildDir, "reports/resolved-runtime-dependencies.tsv")
+        out.parentFile.mkdirs()
+        def rows = configurations.debugRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.collect { a ->
+            def id = a.moduleVersion.id
+            [id.group, id.name, id.version, a.type, a.file.name, a.file.length()].join("\t")
+        }.sort()
+        out.text = "group\tartifact\tversion\ttype\tfile\tsize_bytes\n" + rows.join("\n") + "\n"
+        println("Resolved runtime artifacts: " + rows.size())
+    }
+}
