@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract AAR classes and run D8 on each candidate group without relinking Lens."""
+"""Extract Android-variant AAR classes and D8 them into audit overlays."""
 from __future__ import annotations
 import argparse, subprocess, zipfile
 from pathlib import Path
@@ -51,7 +51,7 @@ def main() -> int:
     args = ap.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     statuses = []
-    for group in ("binaryUi", "binaryData", "binaryCamera", "binaryIdentity", "latestApi37Audit"):
+    for group in ("androidRuntime", "core20Audit"):
         source = args.resolved / group
         if not source.exists():
             statuses.append((group, "MISSING_GROUP", 0))
