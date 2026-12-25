@@ -243,16 +243,6 @@ public final class DexOverlayBuilder {
         failIfAny("Updated library implementation has unresolved dependencies", errors);
     }
 
-    private void validateOldReference(String caller, Reference reference, List<String> errors) {
-        if (reference instanceof MethodReference) {
-            validateMethodReference(caller, (MethodReference) reference, errors, false);
-        } else if (reference instanceof FieldReference) {
-            validateFieldReference(caller, (FieldReference) reference, errors, false);
-        } else if (reference instanceof TypeReference) {
-            checkTypeReference(caller, ((TypeReference) reference).getType(), errors);
-        }
-    }
-
     private void validateMethodReference(String caller, MethodReference ref,
                                          List<String> errors, boolean fromOverlay) {
         String owner = ref.getDefiningClass();
