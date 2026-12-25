@@ -133,7 +133,7 @@ def main() -> None:
         "WebKit 1.18.0 remains unchanged",
         "Security Crypto 1.1.0 remains unchanged",
         "CameraX 1.6.2 remains unchanged",
-        "ProfileInstaller 1.3.1, Kotlin, Coroutines, Guava and DataStore 1.0.0 remain unchanged",
+        "ProfileInstaller 1.3.1, Kotlin, Coroutines, Guava, DataStore 1.0.0 and Lifecycle serialization extensions remain unchanged",
         "Four synthetic R$id constants were added only for View.setTag keys",
     ]:
         if required_note not in overlay:

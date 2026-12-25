@@ -103,7 +103,7 @@ public final class DexOverlayBuilder20030 {
         report.add("WebKit 1.18.0 remains unchanged to preserve its Chromium Support Library boundary interface closure.");
         report.add("Security Crypto 1.1.0 remains unchanged because the new implementation requires Tink KeyTemplates not present in the Lens runtime; no data migration was attempted.");
         report.add("CameraX 1.6.2 remains unchanged: the published Camera2 Pipe bytecode references the missing default-package Camera2StreamConfigurationMap class.");
-        report.add("ProfileInstaller 1.3.1, Kotlin, Coroutines and Guava remain unchanged: their new bytecode references a D8-generated atomic forwarding helper not present as a stable input class. DataStore 1.0.0 also remains unchanged because DataStore 1.3.0 requires Kotlin coroutine SpillingKt, absent from the baseline runtime.");
+        report.add("ProfileInstaller 1.3.1, Kotlin, Coroutines and Guava remain unchanged: their new bytecode references a D8-generated atomic forwarding helper not present as a stable input class. DataStore 1.0.0 remains unchanged because DataStore 1.3.0 requires Kotlin coroutine SpillingKt, absent from the baseline runtime. Lifecycle 2.11.0 serialization extensions remain on the baseline because they require kotlinx.serialization, which Lens does not bundle.");
         report.add("Four synthetic R$id constants were added only for View.setTag keys: Core ViewTree, PoolingContainer and NavigationEvent. They are reserved 0x7fefxxxx tag keys, not dereferenced resources.");
         report.add("Resource R classes were not replaced.");
         report.add("resources.arsc and compiled res/* entries are intentionally preserved from 20028.");
@@ -151,6 +151,8 @@ public final class DexOverlayBuilder20030 {
             if (isCandidateNamespace(type) && !isResourceOrBuildConfig(type)
                 && !type.startsWith("Landroidx/room/")
                 && !type.startsWith("Landroidx/datastore/")
+                && !type.startsWith("Landroidx/lifecycle/serialization/")
+                && !type.startsWith("Landroidx/savedstate/serialization/")
                 && !type.startsWith("Landroidx/credentials/")
                 && !type.startsWith("Landroidx/work/")
                 && !type.startsWith("Landroidx/biometric/")
