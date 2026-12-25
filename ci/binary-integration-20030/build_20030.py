@@ -49,8 +49,6 @@ MARKERS = {
     "META-INF/androidx.camera_camera-core.version": b"1.6.2\n",
     "META-INF/androidx.camera_camera-lifecycle.version": b"1.6.2\n",
     "META-INF/androidx.camera_camera-view.version": b"1.6.2\n",
-    "META-INF/androidx.credentials_credentials.version": b"1.6.0\n",
-    "META-INF/androidx.credentials_credentials-play-services-auth.version": b"1.6.0\n",
     "META-INF/androidx.security_security-crypto.version": b"1.1.0\n",
     "META-INF/com.google.android.material_material.version": b"1.14.0\n",
     "META-INF/com.google.dagger_dagger.version": b"2.61\n",
