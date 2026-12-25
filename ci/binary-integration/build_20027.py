@@ -103,9 +103,11 @@ def main() -> None:
             for index, dex in enumerate(dex_files, start=1):
                 name = "classes.dex" if index == 1 else f"classes{index}.dex"
                 info = zipfile.ZipInfo(name)
-                info.compress_type = zipfile.ZIP_STORED
+                # Keep DEX entries compressed, matching the original Lens APK.
+                # This avoids expanding the APK by ~35 MB after DEX reserialization.
+                info.compress_type = zipfile.ZIP_DEFLATED
                 info.external_attr = 0o644 << 16
-                target.writestr(info, dex.read_bytes())
+                target.writestr(info, dex.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
     with zipfile.ZipFile(args.output, "r") as built:
         bad_member = built.testzip()
