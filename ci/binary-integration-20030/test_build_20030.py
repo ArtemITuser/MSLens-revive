@@ -123,6 +123,8 @@ def main() -> None:
     overlay = args.overlay_report.read_text(encoding="utf-8")
     if "Static DEX checks: PASS" not in overlay:
         raise SystemExit("DEX overlay report missing PASS")
+    if "Room 2.8.5 was deliberately excluded" not in overlay:
+        raise SystemExit("Room API compatibility exclusion missing from overlay report")
     if "Resource R classes were not replaced." not in overlay:
         raise SystemExit("Resource-preservation limitation missing from overlay report")
 
@@ -136,7 +138,8 @@ def main() -> None:
         "- Build type: experimental binary DEX overlay; APK is unsigned.",
         f"- Replaced/added DEX classes: see overlay report ({len(new_dex)} DEX files in final APK).",
         f"- Updated existing version markers: {len(changed_markers)}.",
-        "- Updated stable dependency families include AppCompat/Core/Activity/Fragment/Lifecycle, RecyclerView/CoordinatorLayout/CustomView, WebKit/Browser, Emoji2, CameraX, Credentials, WorkManager, Room/SQLite, DataStore, Material, Dagger/Hilt, Coroutines and Security Crypto.",
+        "- Updated stable dependency families include AppCompat/Core/Activity/Fragment/Lifecycle, RecyclerView/CoordinatorLayout/CustomView, WebKit/Browser, Emoji2, CameraX, Credentials, WorkManager, SQLite, DataStore, Material, Dagger/Hilt, Coroutines and Security Crypto.",
+        "- Room 2.8.5 was excluded after static compatibility checking found that old Lens paging code requires LimitOffsetDataSource.invalidate()V; Room 2.6.0 is retained unchanged.",
         "- ExifInterface 1.4.2 and Tracing 2.0.5 were already current and are preserved.",
         "- SwipeRefreshLayout remains explicitly marked 1.2.0-partial; the two legacy CircleImageView classes are retained.",
         "- All old Lens call sites referencing replaced classes and all new overlay references passed static DEX API resolution.",

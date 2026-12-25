@@ -41,7 +41,6 @@ MARKERS = {
     "META-INF/androidx.emoji2_emoji2-views-helper.version": b"1.7.0\n",
     "META-INF/androidx.work_work-runtime.version": b"2.12.0\n",
     "META-INF/androidx.work_work-runtime-ktx.version": b"2.12.0\n",
-    "META-INF/androidx.room_room-runtime.version": b"2.8.5\n",
     "META-INF/androidx.sqlite_sqlite.version": b"2.7.1\n",
     "META-INF/androidx.sqlite_sqlite-framework.version": b"2.7.1\n",
     "META-INF/androidx.datastore_datastore.version": b"1.3.0\n",

@@ -90,6 +90,7 @@ public final class DexOverlayBuilder20030 {
             report.add("  " + entry.getKey() + "\t" + entry.getValue());
         }
         report.add("");
+        report.add("Room 2.8.5 was deliberately excluded: old Lens paging code calls LimitOffsetDataSource.invalidate()V, absent from the new API; existing Room 2.6.0 classes remain.");
         report.add("Resource R classes were not replaced.");
         report.add("resources.arsc and compiled res/* entries are intentionally preserved from 20028.");
         report.add("Old resource/attribute IDs and styleable arrays therefore remain the Lens versions.");
@@ -133,7 +134,7 @@ public final class DexOverlayBuilder20030 {
     private void selectOverlay() {
         for (Map.Entry<String, ClassDef> entry : newClasses.entrySet()) {
             String type = entry.getKey();
-            if (isCandidateNamespace(type) && !isResourceOrBuildConfig(type)) {
+            if (isCandidateNamespace(type) && !isResourceOrBuildConfig(type) && !type.startsWith("Landroidx/room/")) {
                 overlay.put(type, entry.getValue());
             }
         }
