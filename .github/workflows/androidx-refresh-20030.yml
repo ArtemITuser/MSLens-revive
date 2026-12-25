@@ -82,7 +82,7 @@ jobs:
       - name: Check DEX call sites and assemble full AndroidX overlay
         run: |
           gradle --no-daemon --stacktrace -p ci/binary-integration-20030 run \
-            --args="work/base/apk work/newdeps/dex/androidRuntime work/merged-dex"
+            --args="$GITHUB_WORKSPACE/work/base/apk $GITHUB_WORKSPACE/work/newdeps/dex/androidRuntime $GITHUB_WORKSPACE/work/merged-dex"
           test -s work/merged-dex/classes.dex
           test -s work/merged-dex/classes7.dex
           test -s work/merged-dex/overlay-report.txt
