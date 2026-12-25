@@ -238,8 +238,7 @@ public final class DexOverlayBuilder {
                                         List<String> errors, boolean fromOverlay) {
         String owner = ref.getDefiningClass();
         if (isPlatform(owner)) return;
-        Map<String, ClassDef> universe = universeFor(owner);
-        if (universe == null) {
+        if (resolveClass(owner) == null) {
             errors.add(caller + " -> missing class " + owner + " for field " + fieldKey(ref));
             return;
         }
