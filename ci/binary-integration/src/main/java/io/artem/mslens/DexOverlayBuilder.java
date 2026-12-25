@@ -66,7 +66,7 @@ public final class DexOverlayBuilder {
         selectOverlay();
         validateReplacementCallSites();
         validateOverlayDependencies();
-        writeDexFiles(oldDir, outputDir);
+        writeDexFiles(oldDir, newDir, outputDir);
         verifyUniqueTypes(outputDir);
 
         List<String> report = new ArrayList<>();
@@ -223,13 +223,12 @@ public final class DexOverlayBuilder {
                                          List<String> errors, boolean fromOverlay) {
         String owner = ref.getDefiningClass();
         if (isPlatform(owner)) return;
-        Map<String, ClassDef> universe = universeFor(owner);
-        if (universe == null) {
+        if (resolveClass(owner) == null) {
             errors.add(caller + " -> missing class " + owner + " for method " + methodKey(ref));
             return;
         }
         if (!hasMethod(owner, ref.getName(), ref.getParameterTypes(), ref.getReturnType(),
-                universe, new LinkedHashSet<>())) {
+                new LinkedHashSet<>())) {
             errors.add(caller + " -> missing method " + methodKey(ref)
                     + (fromOverlay ? " [new implementation]" : " [old caller]"));
         }
@@ -244,30 +243,23 @@ public final class DexOverlayBuilder {
             errors.add(caller + " -> missing class " + owner + " for field " + fieldKey(ref));
             return;
         }
-        if (!hasField(owner, ref.getName(), ref.getType(), universe, new LinkedHashSet<>())) {
+        if (!hasField(owner, ref.getName(), ref.getType(), new LinkedHashSet<>())) {
             errors.add(caller + " -> missing field " + fieldKey(ref)
                     + (fromOverlay ? " [new implementation]" : " [old caller]"));
         }
     }
 
-    private Map<String, ClassDef> universeFor(String owner) {
-        if (overlay.containsKey(owner)) {
-            return overlay;
-        }
-        if (oldClasses.containsKey(owner) && !removeFromOld.contains(owner)) {
-            return oldClasses;
-        }
-        return null;
+    private ClassDef resolveClass(String owner) {
+        ClassDef replacement = overlay.get(owner);
+        if (replacement != null) return replacement;
+        if (removeFromOld.contains(owner)) return null;
+        return oldClasses.get(owner);
     }
 
     private boolean hasMethod(String owner, String name, List<? extends CharSequence> params,
-                              String returnType, Map<String, ClassDef> universe, Set<String> visited) {
+                              String returnType, Set<String> visited) {
         if (!visited.add(owner)) return false;
-        ClassDef cls = universe.get(owner);
-        if (cls == null) {
-            cls = oldClasses.get(owner);
-            if (cls != null && removeFromOld.contains(owner)) cls = overlay.get(owner);
-        }
+        ClassDef cls = resolveClass(owner);
         if (cls == null) return false;
 
         for (Method candidate : cls.getMethods()) {
@@ -278,30 +270,25 @@ public final class DexOverlayBuilder {
             }
         }
         String parent = cls.getSuperclass();
-        if (parent != null && hasMethod(parent, name, params, returnType, universe, visited)) return true;
+        if (parent != null && hasMethod(parent, name, params, returnType, visited)) return true;
         for (String iface : cls.getInterfaces()) {
-            if (hasMethod(iface, name, params, returnType, universe, visited)) return true;
+            if (hasMethod(iface, name, params, returnType, visited)) return true;
         }
         return false;
     }
 
-    private boolean hasField(String owner, String name, String type,
-                             Map<String, ClassDef> universe, Set<String> visited) {
+    private boolean hasField(String owner, String name, String type, Set<String> visited) {
         if (!visited.add(owner)) return false;
-        ClassDef cls = universe.get(owner);
-        if (cls == null) {
-            cls = oldClasses.get(owner);
-            if (cls != null && removeFromOld.contains(owner)) cls = overlay.get(owner);
-        }
+        ClassDef cls = resolveClass(owner);
         if (cls == null) return false;
 
         for (Field candidate : cls.getFields()) {
             if (candidate.getName().equals(name) && candidate.getType().equals(type)) return true;
         }
         String parent = cls.getSuperclass();
-        if (parent != null && hasField(parent, name, type, universe, visited)) return true;
+        if (parent != null && hasField(parent, name, type, visited)) return true;
         for (String iface : cls.getInterfaces()) {
-            if (hasField(iface, name, type, universe, visited)) return true;
+            if (hasField(iface, name, type, visited)) return true;
         }
         return false;
     }
@@ -357,7 +344,7 @@ public final class DexOverlayBuilder {
         throw new IllegalStateException(message.toString());
     }
 
-    private void writeDexFiles(Path oldDir, Path outputDir) throws IOException {
+    private void writeDexFiles(Path oldDir, Path newDir, Path outputDir) throws IOException {
         for (int i = 1; i <= 5; i++) {
             String name = i == 1 ? "classes.dex" : "classes" + i + ".dex";
             DexFile original = DexFileFactory.loadDexFile(oldDir.resolve(name).toFile(), Opcodes.getDefault());
@@ -369,7 +356,7 @@ public final class DexOverlayBuilder {
                     new ImmutableDexFile(original.getOpcodes(), kept));
         }
         DexFile source = DexFileFactory.loadDexFile(
-                Path.of(System.getProperty("user.dir"), "../../work/newdex/classes.dex").normalize().toFile(),
+                newDir.resolve("classes.dex").toFile(),
                 Opcodes.getDefault());
         // Overlay classes come from all three D8 files; use a single DEX pool
         // with the opcode set from the D8 output.
