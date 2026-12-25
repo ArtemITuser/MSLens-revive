@@ -132,6 +132,8 @@ def main() -> None:
         "Biometric, Core ViewTree, CustomView PoolingContainer and NavigationEvent classes were excluded",
         "WebKit 1.18.0 remains unchanged",
         "Security Crypto 1.1.0 remains unchanged",
+        "CameraX 1.6.2 remains unchanged",
+        "Four synthetic R$id constants were added only for View.setTag keys",
     ]:
         if required_note not in overlay:
             raise SystemExit("Required compatibility exclusion note missing: " + required_note)

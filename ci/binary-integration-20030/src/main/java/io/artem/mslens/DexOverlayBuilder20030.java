@@ -1,5 +1,6 @@
 package io.artem.mslens;
 
+import org.jf.dexlib2.AccessFlags;
 import org.jf.dexlib2.DexFileFactory;
 import org.jf.dexlib2.Opcodes;
 import org.jf.dexlib2.iface.ClassDef;
@@ -13,7 +14,10 @@ import org.jf.dexlib2.iface.reference.FieldReference;
 import org.jf.dexlib2.iface.reference.MethodReference;
 import org.jf.dexlib2.iface.reference.Reference;
 import org.jf.dexlib2.iface.reference.TypeReference;
+import org.jf.dexlib2.immutable.ImmutableClassDef;
 import org.jf.dexlib2.immutable.ImmutableDexFile;
+import org.jf.dexlib2.immutable.ImmutableField;
+import org.jf.dexlib2.immutable.value.ImmutableIntEncodedValue;
 import org.jf.dexlib2.writer.pool.DexPool;
 
 import java.io.IOException;
@@ -22,6 +26,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -67,6 +72,7 @@ public final class DexOverlayBuilder20030 {
         }
 
         selectOverlay();
+        addTagOnlyResourceIds();
         validateReplacementCallSites();
         validateOverlayDependencies();
         writeDexFiles(oldDir, newDir, outputDir);
@@ -96,6 +102,8 @@ public final class DexOverlayBuilder20030 {
         report.add("Biometric, Core ViewTree, CustomView PoolingContainer and NavigationEvent classes were excluded because their new AARs require resource IDs absent from the Lens resource table.");
         report.add("WebKit 1.18.0 remains unchanged to preserve its Chromium Support Library boundary interface closure.");
         report.add("Security Crypto 1.1.0 remains unchanged because the new implementation requires Tink KeyTemplates not present in the Lens runtime; no data migration was attempted.");
+        report.add("CameraX 1.6.2 remains unchanged: the published Camera2 Pipe bytecode references the missing default-package Camera2StreamConfigurationMap class.");
+        report.add("Four synthetic R$id constants were added only for View.setTag keys: Core ViewTree, PoolingContainer and NavigationEvent. They are reserved 0x7fefxxxx tag keys, not dereferenced resources.");
         report.add("Resource R classes were not replaced.");
         report.add("resources.arsc and compiled res/* entries are intentionally preserved from 20028.");
         report.add("Old resource/attribute IDs and styleable arrays therefore remain the Lens versions.");
@@ -146,9 +154,7 @@ public final class DexOverlayBuilder20030 {
                 && !type.startsWith("Landroidx/biometric/")
                 && !type.startsWith("Landroidx/webkit/")
                 && !type.startsWith("Landroidx/security/crypto/")
-                && !type.startsWith("Landroidx/core/viewtree/")
-                && !type.startsWith("Landroidx/customview/poolingcontainer/")
-                && !type.startsWith("Landroidx/navigationevent/")) {
+                && !type.startsWith("Landroidx/camera/")) {
                 overlay.put(type, entry.getValue());
             }
         }
@@ -169,6 +175,70 @@ public final class DexOverlayBuilder20030 {
         }
     }
 
+
+    /**
+     * Adds only R$id constants used exclusively as View.setTag(int) keys.
+     *
+     * These keys do not point to layouts, drawables, strings or other resources;
+     * View.setTag only requires an application-range integer key. We reserve
+     * type byte 0xEF and distinct entry IDs so they cannot collide with the
+     * normal 0x7f resource IDs stored in the original Lens resource table.
+     */
+    private void addTagOnlyResourceIds() {
+        addTagOnlyResourceClass("Landroidx/core/viewtree/R$id;",
+            Map.of("view_tree_disjoint_parent", 0x7fef0001));
+        addTagOnlyResourceClass("Landroidx/customview/poolingcontainer/R$id;",
+            Map.of(
+                "pooling_container_listener_holder_tag", 0x7fef0002,
+                "is_pooling_container_tag", 0x7fef0003
+            ));
+        addTagOnlyResourceClass("Landroidx/navigationevent/R$id;",
+            Map.of("view_tree_navigation_event_dispatcher_owner", 0x7fef0004));
+    }
+
+    private void addTagOnlyResourceClass(String descriptor, Map<String, Integer> ids) {
+        ClassDef old = oldClasses.get(descriptor);
+        List<Field> fields = new ArrayList<>();
+        Set<String> existing = new LinkedHashSet<>();
+        if (old != null) {
+            fields.addAll(old.getFields());
+            for (Field field : old.getFields()) existing.add(field.getName());
+        }
+
+        int fieldFlags = AccessFlags.PUBLIC.getValue()
+            | AccessFlags.STATIC.getValue()
+            | AccessFlags.FINAL.getValue();
+        for (Map.Entry<String, Integer> entry : ids.entrySet()) {
+            if (existing.add(entry.getKey())) {
+                fields.add(new ImmutableField(
+                    descriptor,
+                    entry.getKey(),
+                    "I",
+                    fieldFlags,
+                    new ImmutableIntEncodedValue(entry.getValue()),
+                    Collections.emptySet(),
+                    Collections.emptySet()
+                ));
+            }
+        }
+
+        int classFlags = old == null
+            ? AccessFlags.PUBLIC.getValue() | AccessFlags.FINAL.getValue()
+            : old.getAccessFlags();
+        String superclass = old == null ? "Ljava/lang/Object;" : old.getSuperclass();
+        Collection<String> interfaces = old == null ? Collections.emptyList() : old.getInterfaces();
+        String sourceFile = old == null ? null : old.getSourceFile();
+        Collection<? extends org.jf.dexlib2.iface.Annotation> annotations =
+            old == null ? Collections.emptySet() : old.getAnnotations();
+        Iterable<? extends Method> methods = old == null ? Collections.emptyList() : old.getMethods();
+
+        ClassDef patched = new ImmutableClassDef(
+            descriptor, classFlags, superclass, interfaces, sourceFile, annotations, fields, methods
+        );
+        overlay.put(descriptor, patched);
+        if (old != null) removeFromOld.add(descriptor);
+    }
+
     private static boolean isCandidateNamespace(String type) {
         return type.startsWith("Landroidx/")
             || type.startsWith("Lcom/google/android/material/")
@@ -181,7 +251,8 @@ public final class DexOverlayBuilder20030 {
             || type.startsWith("Lcom/google/j2objc/")
             || type.startsWith("Lorg/checkerframework/")
             || type.startsWith("Lorg/jspecify/")
-            || type.startsWith("Lorg/jetbrains/annotations/");
+            || type.startsWith("Lorg/jetbrains/annotations/")
+            || type.startsWith("Ljakarta/inject/");
     }
 
     private static boolean isResourceOrBuildConfig(String type) {
