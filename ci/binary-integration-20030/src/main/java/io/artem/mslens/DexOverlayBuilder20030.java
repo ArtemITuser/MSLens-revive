@@ -103,6 +103,7 @@ public final class DexOverlayBuilder20030 {
         report.add("WebKit 1.18.0 remains unchanged to preserve its Chromium Support Library boundary interface closure.");
         report.add("Security Crypto 1.1.0 remains unchanged because the new implementation requires Tink KeyTemplates not present in the Lens runtime; no data migration was attempted.");
         report.add("CameraX 1.6.2 remains unchanged: the published Camera2 Pipe bytecode references the missing default-package Camera2StreamConfigurationMap class.");
+        report.add("ProfileInstaller remains unchanged; only the standalone D8 atomic forwarding shim under the old CameraX namespace is retained because updated Coroutines references it.");
         report.add("Four synthetic R$id constants were added only for View.setTag keys: Core ViewTree, PoolingContainer and NavigationEvent. They are reserved 0x7fefxxxx tag keys, not dereferenced resources.");
         report.add("Resource R classes were not replaced.");
         report.add("resources.arsc and compiled res/* entries are intentionally preserved from 20028.");
@@ -147,14 +148,16 @@ public final class DexOverlayBuilder20030 {
     private void selectOverlay() {
         for (Map.Entry<String, ClassDef> entry : newClasses.entrySet()) {
             String type = entry.getKey();
-            if (isCandidateNamespace(type) && !isResourceOrBuildConfig(type)
+            boolean atomicBackportShim = type.equals("Landroidx/camera/view/PreviewView$1$ExternalSyntheticBackportWithForwarding0;");
+            if ((isCandidateNamespace(type) && !isResourceOrBuildConfig(type)
                 && !type.startsWith("Landroidx/room/")
                 && !type.startsWith("Landroidx/credentials/")
                 && !type.startsWith("Landroidx/work/")
                 && !type.startsWith("Landroidx/biometric/")
                 && !type.startsWith("Landroidx/webkit/")
                 && !type.startsWith("Landroidx/security/crypto/")
-                && !type.startsWith("Landroidx/camera/")) {
+                && !type.startsWith("Landroidx/camera/")
+                && !type.startsWith("Landroidx/profileinstaller/")) || atomicBackportShim) {
                 overlay.put(type, entry.getValue());
             }
         }

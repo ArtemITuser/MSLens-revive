@@ -133,6 +133,7 @@ def main() -> None:
         "WebKit 1.18.0 remains unchanged",
         "Security Crypto 1.1.0 remains unchanged",
         "CameraX 1.6.2 remains unchanged",
+        "ProfileInstaller remains unchanged; only the standalone D8 atomic forwarding shim",
         "Four synthetic R$id constants were added only for View.setTag keys",
     ]:
         if required_note not in overlay:
