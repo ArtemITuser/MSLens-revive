@@ -281,6 +281,9 @@ public final class DexOverlayBuilder {
 
     private boolean hasMethod(String owner, String name, List<? extends CharSequence> params,
                               String returnType, Set<String> visited) {
+        // Java/Android platform superclasses provide inherited methods such as
+        // InputStream.close() and OutputStream.write(int).
+        if (isPlatform(owner) || owner.startsWith("[")) return true;
         if (!visited.add(owner)) return false;
         ClassDef cls = resolveClass(owner);
         if (cls == null) return false;
@@ -301,6 +304,7 @@ public final class DexOverlayBuilder {
     }
 
     private boolean hasField(String owner, String name, String type, Set<String> visited) {
+        if (isPlatform(owner) || owner.startsWith("[")) return true;
         if (!visited.add(owner)) return false;
         ClassDef cls = resolveClass(owner);
         if (cls == null) return false;
@@ -339,7 +343,8 @@ public final class DexOverlayBuilder {
     }
 
     private static boolean isPlatform(String type) {
-        return type.startsWith("Ljava/")
+        return type.startsWith("[")
+                || type.startsWith("Ljava/")
                 || type.startsWith("Ljavax/")
                 || type.startsWith("Landroid/")
                 || type.startsWith("Ldalvik/")
