@@ -155,12 +155,12 @@ public final class DexOverlayBuilder {
             if (removeFromOld.contains(caller.getType())) continue;
 
             for (Field field : caller.getFields()) {
-                checkTypeReference(caller.getType(), field.getType(), errors);
+                checkRemovedTypeReference(caller.getType(), field.getType(), errors);
             }
             for (Method method : caller.getMethods()) {
-                checkTypeReference(caller.getType(), method.getReturnType(), errors);
+                checkRemovedTypeReference(caller.getType(), method.getReturnType(), errors);
                 for (CharSequence parameter : method.getParameterTypes()) {
-                    checkTypeReference(caller.getType(), parameter.toString(), errors);
+                    checkRemovedTypeReference(caller.getType(), parameter.toString(), errors);
                 }
                 MethodImplementation implementation = method.getImplementation();
                 if (implementation == null) continue;
@@ -171,7 +171,41 @@ public final class DexOverlayBuilder {
                 }
             }
         }
-        failIfAny("Old Lens call sites cannot resolve against updated classes", errors);
+        failIfAny("Lens call sites referencing replaced classes cannot resolve", errors);
+    }
+
+    private void checkRemovedTypeReference(String caller, String type, List<String> errors) {
+        String component = type;
+        while (component.startsWith("[")) component = component.substring(1);
+        if (removeFromOld.contains(component) && !overlay.containsKey(component)) {
+            errors.add(caller + " -> removed type has no replacement: " + type);
+        }
+    }
+
+    private void validateOldReference(String caller, Reference reference, List<String> errors) {
+        if (reference instanceof MethodReference) {
+            MethodReference method = (MethodReference) reference;
+            String owner = method.getDefiningClass();
+            if (removeFromOld.contains(owner) || overlay.containsKey(owner)) {
+                if (!overlay.containsKey(owner)) {
+                    errors.add(caller + " -> old call targets removed class " + owner);
+                } else {
+                    validateMethodReference(caller, method, errors, false);
+                }
+            }
+        } else if (reference instanceof FieldReference) {
+            FieldReference field = (FieldReference) reference;
+            String owner = field.getDefiningClass();
+            if (removeFromOld.contains(owner) || overlay.containsKey(owner)) {
+                if (!overlay.containsKey(owner)) {
+                    errors.add(caller + " -> old field access targets removed class " + owner);
+                } else {
+                    validateFieldReference(caller, field, errors, false);
+                }
+            }
+        } else if (reference instanceof TypeReference) {
+            checkRemovedTypeReference(caller, ((TypeReference) reference).getType(), errors);
+        }
     }
 
     private void validateOverlayDependencies() {
