@@ -1,6 +1,12 @@
 name: MS Lens binary dependency integration
 
 on:
+  push:
+    branches:
+      - binary-dependency-upgrade-lab
+    paths:
+      - "ci/binary-integration/**"
+      - ".github/workflows/binary-dependency-lab.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +33,7 @@ jobs:
           packages: platform-tools
           accept-android-sdk-licenses: true
 
-      - name: Install Android 36 build tools
+      - name: Install Android SDK 36 build tools
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
@@ -45,27 +51,38 @@ jobs:
           run-id: 51666523396
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify and extract exact 20026 baseline
+      - name: Verify the exact 20026 baseline and prepare inputs
         run: |
           echo "13e13dc5017771325d9b224954f2a4967712dce1fab8ff67b5f69f05b28e356f  dependency-bundle/out/baseline/20026_unsigned.apk" | sha256sum --check
-          mkdir -p work/base work/newdex work/dex-merged
+          mkdir -p work/base/apk work/newdex work/dex-merged
           cp dependency-bundle/out/baseline/20026_unsigned.apk work/base/20026_unsigned.apk
+          unzip -q work/base/20026_unsigned.apk -d work/base/apk
           cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes.dex work/newdex/classes.dex
           cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes2.dex work/newdex/classes2.dex
           cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes3.dex work/newdex/classes3.dex
-          unzip -q work/base/20026_unsigned.apk -d work/base/apk
           for n in classes.dex classes2.dex classes3.dex classes4.dex classes5.dex; do
-            test -f "work/base/apk/$n"
+            test -s "work/base/apk/$n"
           done
 
-      - name: Run DEX compatibility checks and build library overlay
+      - name: Restore binary manifest patchers
+        run: |
+          mkdir -p ci/patchers
+          cat ci/patchers_*.txt | base64 --decode | tar -xz -C ci/patchers
+          test -s ci/patchers/arsc_parser_reference.py
+
+      - name: Validate call sites and merge the two library upgrades
         working-directory: ci/binary-integration
         run: |
           gradle --no-daemon --stacktrace run --args="../../work/base/apk ../../work/newdex ../../work/dex-merged"
-          test -s ../../work/dex-merged/overlay.dex
-          test -s ../../work/dex-merged/overlay-report.txt
+          test -s ../../work/dex-merged/classes.dex
+          test -s ../../work/dex-merged/classes2.dex
+          test -s ../../work/dex-merged/classes3.dex
+          test -s ../../work/dex-merged/classes4.dex
+          test -s ../../work/dex-merged/classes5.dex
+          test -s ../../work/dex-merged/classes6.dex
+          grep -q "Static DEX checks: PASS" ../../work/dex-merged/overlay-report.txt
 
-      - name: Build 20027 APK and align ZIP
+      - name: Build unsigned 20027 APK
         run: |
           python3 ci/binary-integration/build_20027.py \
             --base work/base/20026_unsigned.apk \
@@ -78,16 +95,17 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c 4 \
             work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk
 
-      - name: Verify APK, versions, DEX table and exact changes
+      - name: Verify manifest, resources, DEX set and preserved native libraries
         run: |
           python3 ci/binary-integration/test_build_20027.py \
             --base work/base/20026_unsigned.apk \
             --apk work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk \
             --report work/dex-merged/overlay-report.txt \
+            --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt" \
             --output work/BUILD_REPORT_RU.md
           sha256sum work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk > work/SHA256SUMS.txt
 
-      - name: Upload unsigned candidate and evidence
+      - name: Upload unsigned APK and evidence
         uses: actions/upload-artifact@v4
         with:
           name: MSLens-16.0.20729.20027-DependencyRefresh
