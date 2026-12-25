@@ -1,0 +1,164 @@
+name: MS Lens binary dependency update 20028
+
+on:
+  push:
+    branches:
+      - binary-dependency-upgrade-lab
+    paths:
+      - ".github/workflows/binary-dependency-20028.yml"
+      - "ci/binary-integration-20028/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build-20028:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout isolated binary integration branch
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK 36 build tools
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Download the verified AndroidX dependency bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: mslens-binary-dependency-lab
+          path: dependency-bundle
+          repository: \${{ github.repository }}
+          run-id: 51666523396
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download the exact signed 20027 release baseline
+        run: |
+          mkdir -p work/base/apk work/newdex work/merged-dex work/release
+          curl --fail --location --retry 3 \
+            "https://github.com/ArtemITuser/MSLens-revive/releases/download/16.0.20729.20027/MSLens_16.0.20729.20027_DependencyRefresh_.apk" \
+            --output work/base/20027_signed.apk
+          echo "91ad8aebe3a4563068043da6599733e87d56fc988e291c8d020c169d2c154424  work/base/20027_signed.apk" | sha256sum --check
+
+      - name: Extract exact baseline and official AndroidX D8 output
+        run: |
+          unzip -q work/base/20027_signed.apk -d work/base/apk
+          cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes.dex work/newdex/classes.dex
+          cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes2.dex work/newdex/classes2.dex
+          cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes3.dex work/newdex/classes3.dex
+          for n in classes.dex classes2.dex classes3.dex classes4.dex classes5.dex classes6.dex; do
+            test -s "work/base/apk/$n"
+          done
+          for n in classes.dex classes2.dex classes3.dex; do
+            test -s "work/newdex/$n"
+          done
+
+      - name: Restore binary manifest patcher
+        run: |
+          mkdir -p ci/patchers
+          cat ci/patchers_*.txt | base64 --decode | tar -xz -C ci/patchers
+          test -s ci/patchers/arsc_parser_reference.py
+
+      - name: Validate call sites and assemble partial SwipeRefreshLayout overlay
+        working-directory: ci/binary-integration-20028
+        run: |
+          gradle --no-daemon --stacktrace run --args="../../work/base/apk ../../work/newdex ../../work/merged-dex"
+          test -s ../../work/merged-dex/classes.dex
+          test -s ../../work/merged-dex/classes2.dex
+          test -s ../../work/merged-dex/classes3.dex
+          test -s ../../work/merged-dex/classes4.dex
+          test -s ../../work/merged-dex/classes5.dex
+          test -s ../../work/merged-dex/classes6.dex
+          test -s ../../work/merged-dex/classes7.dex
+          grep -q "Static DEX checks: PASS" ../../work/merged-dex/overlay-report.txt
+
+      - name: Build unsigned 20028 APK
+        run: |
+          python3 ci/binary-integration-20028/build_20028.py \
+            --base work/base/20027_signed.apk \
+            --merged-dex work/merged-dex \
+            --patchers ci/patchers \
+            --output work/MSLens_16.0.20729.20028_unsigned_unaligned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f 4 \
+            work/MSLens_16.0.20729.20028_unsigned_unaligned.apk \
+            work/release/MSLens_16.0.20729.20028_SwipeRefreshLayout_1.2.0-partial_unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c 4 \
+            work/release/MSLens_16.0.20729.20028_SwipeRefreshLayout_1.2.0-partial_unsigned.apk
+
+      - name: Run APK structural and binary regression checks
+        run: |
+          python3 ci/binary-integration-20028/test_build_20028.py \
+            --base work/base/20027_signed.apk \
+            --apk work/release/MSLens_16.0.20729.20028_SwipeRefreshLayout_1.2.0-partial_unsigned.apk \
+            --overlay-report work/merged-dex/overlay-report.txt \
+            --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt" \
+            --output work/release/BUILD_REPORT_RU.md
+          sha256sum work/release/MSLens_16.0.20729.20028_SwipeRefreshLayout_1.2.0-partial_unsigned.apk \
+            > work/release/SHA256SUMS.txt
+
+      - name: Prepare release notes
+        run: |
+          cat > work/release/RELEASE_NOTES.md <<'EOF'
+          # MS Lens Revive 16.0.20729.20028
+
+          **Preview candidate — unsigned; static checks only.**
+
+          - Base: 16.0.20729.20027.
+          - Partial binary update of AndroidX SwipeRefreshLayout 1.2.0: 19 widget classes replaced.
+          - Legacy CircleImageView classes retained because the new AAR requires an R.styleable attribute not present in Lens resources. The APK marker explicitly says 1.2.0-partial.
+          - AndroidX ExifInterface 1.4.2 and Tracing 2.0.5 from 20027 are preserved.
+          - Settings/resources and native libraries are unchanged.
+          - DEX call sites, overlay dependencies, class uniqueness, ZIP CRC, manifest version and ZIP alignment are checked in CI.
+          - No device install/run test has been performed. Pull-to-refresh gestures require manual validation on the target device.
+          - The APK is unsigned. Sign with the same private key as the installed Revive build before updating it.
+          EOF
+
+      - name: Upload build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: MSLens-16.0.20729.20028-SwipeRefreshLayout-preview
+          path: |
+            work/release/MSLens_16.0.20729.20028_SwipeRefreshLayout_1.2.0-partial_unsigned.apk
+            work/release/BUILD_REPORT_RU.md
+            work/release/SHA256SUMS.txt
+            work/release/RELEASE_NOTES.md
+            work/merged-dex/overlay-report.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish preview release to GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: 16.0.20729.20028
+          target_commitish: binary-dependency-upgrade-lab
+          name: "16.0.20729.20028 — SwipeRefreshLayout preview"
+          prerelease: true
+          draft: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          body_path: work/release/RELEASE_NOTES.md
+          files: |
+            work/release/MSLens_16.0.20729.20028_SwipeRefreshLayout_1.2.0-partial_unsigned.apk
+            work/release/BUILD_REPORT_RU.md
+            work/release/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
