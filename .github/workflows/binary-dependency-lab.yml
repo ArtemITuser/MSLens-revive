@@ -1,19 +1,14 @@
-name: MS Lens binary dependency lab
+name: MS Lens binary dependency integration
 
 on:
-  push:
-    branches:
-      - binary-dependency-upgrade-lab
-    paths:
-      - "ci/**"
-      - ".github/workflows/binary-dependency-lab.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  resolve-and-build:
+  build-overlay:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -32,7 +27,7 @@ jobs:
           packages: platform-tools
           accept-android-sdk-licenses: true
 
-      - name: Install Android 36 and build tools
+      - name: Install Android 36 build tools
         run: |
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
@@ -41,56 +36,65 @@ jobs:
         with:
           gradle-version: "8.13"
 
-      - name: Download exact public 20014 release base
-        run: |
-          curl --fail --location --retry 5 --retry-all-errors \
-            "https://github.com/ArtemITuser/MSLens-revive/releases/download/v16.0.20729.20014/MSLens_16.0.20729.20014_Revive_v1.5.0_unsigned.apk" \
-            --output 20014.apk
-          echo "ba66f29e9873a6e28036500d8291140ab6eac9a0d7c6adc72333a591e101fefc  20014.apk" | sha256sum --check
-
-      - name: Restore binary patcher bundle
-        run: |
-          mkdir -p ci/patchers
-          cat ci/patchers_*.txt | base64 --decode | tar -xz -C ci/patchers
-          test -f ci/patchers/arsc_parser_reference.py
-          test -f ci/patchers/build_mslens_20024.py
-          test -f ci/patchers/build_mslens_20025.py
-          test -f ci/patchers/build_mslens_20026.py
-
-      - name: Rebuild exact 20026 baseline from 20014
-        run: |
-          python3 ci/rebuild_base.py 20014.apk out/baseline
-
-      - name: Resolve Android-variant AAR/JAR files
-        working-directory: ci/dependency-lab
-        run: |
-          gradle --no-daemon --stacktrace :app:copyResolvedBinaries :core20Audit:copyResolvedBinaries
-          mkdir -p ../../out/dependency-lab/resolved/androidRuntime ../../out/dependency-lab/resolved/core20Audit
-          cp -a app/build/resolved-binaries/androidRuntime/. ../../out/dependency-lab/resolved/androidRuntime/
-          cp app/build/resolved-binaries/resolved-artifacts.tsv ../../out/dependency-lab/resolved/androidRuntime-artifacts.tsv
-          cp -a core20Audit/build/resolved-binaries/core20Audit/. ../../out/dependency-lab/resolved/core20Audit/
-          cp core20Audit/build/resolved-binaries/resolved-artifacts.tsv ../../out/dependency-lab/resolved/core20Audit-artifacts.tsv
-
-      - name: Extract and D8 Android variants
-        run: |
-          python3 ci/dependency-lab/extract_and_d8.py \
-            --resolved out/dependency-lab/resolved \
-            --android-jar "$ANDROID_HOME/platforms/android-36/android.jar" \
-            --d8 "$ANDROID_HOME/build-tools/36.0.0/d8" \
-            --output out/dependency-lab/d8
-
-      - name: Preserve Maven artifacts and checksums
-        run: |
-          mkdir -p out/maven-artifacts
-          tar -czf out/maven-artifacts/official-android-aar-jar-binaries.tar.gz -C out/dependency-lab/resolved .
-          sha256sum out/baseline/*.apk out/dependency-lab/d8/dex/*/*.dex out/maven-artifacts/* > out/SHA256SUMS.txt
-
-      - name: Upload reproducible audit bundle
-        uses: actions/upload-artifact@v4
+      - name: Download verified Android-variant dependency artifact
+        uses: actions/download-artifact@v4
         with:
           name: mslens-binary-dependency-lab
+          path: dependency-bundle
+          repository: ${{ github.repository }}
+          run-id: 51666523396
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify and extract exact 20026 baseline
+        run: |
+          echo "13e13dc5017771325d9b224954f2a4967712dce1fab8ff67b5f69f05b28e356f  dependency-bundle/out/baseline/20026_unsigned.apk" | sha256sum --check
+          mkdir -p work/base work/newdex work/dex-merged
+          cp dependency-bundle/out/baseline/20026_unsigned.apk work/base/20026_unsigned.apk
+          cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes.dex work/newdex/classes.dex
+          cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes2.dex work/newdex/classes2.dex
+          cp dependency-bundle/out/dependency-lab/d8/dex/androidRuntime/classes3.dex work/newdex/classes3.dex
+          unzip -q work/base/20026_unsigned.apk -d work/base/apk
+          for n in classes.dex classes2.dex classes3.dex classes4.dex classes5.dex; do
+            test -f "work/base/apk/$n"
+          done
+
+      - name: Run DEX compatibility checks and build library overlay
+        working-directory: ci/binary-integration
+        run: |
+          gradle --no-daemon --stacktrace run --args="../../work/base/apk ../../work/newdex ../../work/dex-merged"
+          test -s ../../work/dex-merged/overlay.dex
+          test -s ../../work/dex-merged/overlay-report.txt
+
+      - name: Build 20027 APK and align ZIP
+        run: |
+          python3 ci/binary-integration/build_20027.py \
+            --base work/base/20026_unsigned.apk \
+            --merged-dex work/dex-merged \
+            --patchers ci/patchers \
+            --output work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned_unaligned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f 4 \
+            work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned_unaligned.apk \
+            work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c 4 \
+            work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk
+
+      - name: Verify APK, versions, DEX table and exact changes
+        run: |
+          python3 ci/binary-integration/test_build_20027.py \
+            --base work/base/20026_unsigned.apk \
+            --apk work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk \
+            --report work/dex-merged/overlay-report.txt \
+            --output work/BUILD_REPORT_RU.md
+          sha256sum work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk > work/SHA256SUMS.txt
+
+      - name: Upload unsigned candidate and evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: MSLens-16.0.20729.20027-DependencyRefresh
           path: |
-            out/
-            20014.apk
+            work/MSLens_16.0.20729.20027_DependencyRefresh_unsigned.apk
+            work/BUILD_REPORT_RU.md
+            work/SHA256SUMS.txt
+            work/dex-merged/overlay-report.txt
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
