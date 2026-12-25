@@ -47,9 +47,9 @@ jobs:
         with:
           name: mslens-binary-dependency-lab
           path: dependency-bundle
-          repository: \${{ github.repository }}
+          repository: ${{ github.repository }}
           run-id: 51666523396
-          github-token: \${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download the exact signed 20027 release baseline
         run: |
@@ -161,4 +161,4 @@ jobs:
             work/release/BUILD_REPORT_RU.md
             work/release/SHA256SUMS.txt
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
