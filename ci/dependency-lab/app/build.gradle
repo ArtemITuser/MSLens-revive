@@ -62,6 +62,8 @@ dependencies {
     // CameraX — только стабильная ветка 1.6.2; 1.7.x пока не RC/стабильный релиз.
     implementation "androidx.camera:camera-core:1.6.2"
     implementation "androidx.camera:camera-camera2:1.6.2"
+    // Camera2 Pipe class from the transitive implementation was missing from D8 input.
+    implementation "androidx.camera:camera-camera2-pipe:1.6.2"
     implementation "androidx.camera:camera-lifecycle:1.6.2"
     implementation "androidx.camera:camera-view:1.6.2"
 

@@ -92,6 +92,10 @@ public final class DexOverlayBuilder20030 {
         report.add("");
         report.add("Room 2.8.5 was deliberately excluded: old Lens paging code calls LimitOffsetDataSource.invalidate()V, absent from the new API; existing Room 2.6.0 classes remain.");
         report.add("Credentials/Play Services Auth 1.6.0 was deliberately excluded: new adapters reference GMS IdentityCredentials and BlockStore APIs absent from the Lens APK; existing Credentials 1.2.2 remains.");
+        report.add("WorkManager 2.12.0 was deliberately excluded with Room: its generated DAO/database classes require Room 2.8 APIs; original WorkManager 2.7.1 remains.");
+        report.add("Biometric, Core ViewTree, CustomView PoolingContainer and NavigationEvent classes were excluded because their new AARs require resource IDs absent from the Lens resource table.");
+        report.add("WebKit 1.18.0 remains unchanged to preserve its Chromium Support Library boundary interface closure.");
+        report.add("Security Crypto 1.1.0 remains unchanged because the new implementation requires Tink KeyTemplates not present in the Lens runtime; no data migration was attempted.");
         report.add("Resource R classes were not replaced.");
         report.add("resources.arsc and compiled res/* entries are intentionally preserved from 20028.");
         report.add("Old resource/attribute IDs and styleable arrays therefore remain the Lens versions.");
@@ -137,7 +141,14 @@ public final class DexOverlayBuilder20030 {
             String type = entry.getKey();
             if (isCandidateNamespace(type) && !isResourceOrBuildConfig(type)
                 && !type.startsWith("Landroidx/room/")
-                && !type.startsWith("Landroidx/credentials/")) {
+                && !type.startsWith("Landroidx/credentials/")
+                && !type.startsWith("Landroidx/work/")
+                && !type.startsWith("Landroidx/biometric/")
+                && !type.startsWith("Landroidx/webkit/")
+                && !type.startsWith("Landroidx/security/crypto/")
+                && !type.startsWith("Landroidx/core/viewtree/")
+                && !type.startsWith("Landroidx/customview/poolingcontainer/")
+                && !type.startsWith("Landroidx/navigationevent/")) {
                 overlay.put(type, entry.getValue());
             }
         }

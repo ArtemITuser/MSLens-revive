@@ -127,6 +127,14 @@ def main() -> None:
         raise SystemExit("Room API compatibility exclusion missing from overlay report")
     if "Credentials/Play Services Auth 1.6.0 was deliberately excluded" not in overlay:
         raise SystemExit("Credentials GMS dependency exclusion missing from overlay report")
+    for required_note in [
+        "WorkManager 2.12.0 was deliberately excluded",
+        "Biometric, Core ViewTree, CustomView PoolingContainer and NavigationEvent classes were excluded",
+        "WebKit 1.18.0 remains unchanged",
+        "Security Crypto 1.1.0 remains unchanged",
+    ]:
+        if required_note not in overlay:
+            raise SystemExit("Required compatibility exclusion note missing: " + required_note)
     if "Resource R classes were not replaced." not in overlay:
         raise SystemExit("Resource-preservation limitation missing from overlay report")
 
