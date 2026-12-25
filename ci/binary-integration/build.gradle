@@ -1,0 +1,21 @@
+plugins {
+    id "application"
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation "org.smali:dexlib2:2.5.2"
+}
+
+application {
+    mainClass = "io.artem.mslens.DexOverlayBuilder"
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
