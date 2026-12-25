@@ -201,8 +201,10 @@ public final class DexOverlayBuilder20030 {
         List<Field> fields = new ArrayList<>();
         Set<String> existing = new LinkedHashSet<>();
         if (old != null) {
-            fields.addAll(old.getFields());
-            for (Field field : old.getFields()) existing.add(field.getName());
+            for (Field field : old.getFields()) {
+                fields.add(field);
+                existing.add(field.getName());
+            }
         }
 
         int fieldFlags = AccessFlags.PUBLIC.getValue()
