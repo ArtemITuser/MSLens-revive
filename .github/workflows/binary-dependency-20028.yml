@@ -123,7 +123,7 @@ jobs:
           **Preview candidate — unsigned; static checks only.**
 
           - Base: 16.0.20729.20027.
-          - Partial binary update of AndroidX SwipeRefreshLayout 1.2.0: 19 widget classes replaced.
+          - Partial binary update of AndroidX SwipeRefreshLayout 1.2.0: 19 classes included in the new DEX overlay; 16 previous class definitions removed.
           - Legacy CircleImageView classes retained because the new AAR requires an R.styleable attribute not present in Lens resources. The APK marker explicitly says 1.2.0-partial.
           - AndroidX ExifInterface 1.4.2 and Tracing 2.0.5 from 20027 are preserved.
           - Settings/resources and native libraries are unchanged.
