@@ -38,6 +38,11 @@ def main() -> None:
         expected_dex = ["classes.dex"] + [f"classes{i}.dex" for i in range(2, 7)]
         if new_dex != expected_dex:
             raise SystemExit(f"Unexpected DEX members: {new_dex}")
+        for dex_name in new_dex:
+            if new.getinfo(dex_name).compress_type != zipfile.ZIP_DEFLATED:
+                raise SystemExit(f"DEX member is not compressed: {dex_name}")
+        if args.apk.stat().st_size >= 90 * 1024 * 1024:
+            raise SystemExit("APK unexpectedly exceeds 90 MiB; DEX compression may have regressed")
 
         changed_allowed = {
             "AndroidManifest.xml",
