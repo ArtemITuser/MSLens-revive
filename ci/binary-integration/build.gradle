@@ -8,6 +8,8 @@ repositories {
 
 dependencies {
     implementation "org.smali:dexlib2:2.5.2"
+    // Required by dexlib2's public ImmutableDexFile constructor signature.
+    implementation "com.google.guava:guava:33.4.8-jre"
 }
 
 application {
