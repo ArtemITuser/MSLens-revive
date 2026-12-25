@@ -46,9 +46,6 @@ MARKERS = {
     "META-INF/com.google.dagger_dagger.version": b"2.61\n",
     "META-INF/com.google.dagger_hilt-android.version": b"2.61\n",
     "META-INF/com.google.dagger_hilt-core.version": b"2.61\n",
-    "META-INF/kotlinx_coroutines_android.version": b"1.11.0\n",
-    "META-INF/kotlinx_coroutines_core.version": b"1.11.0\n",
-    "META-INF/kotlinx_coroutines_guava.version": b"1.11.0\n",
     "META-INF/androidx.arch.core_core-runtime.version": b"2.2.0\n",
     "META-INF/androidx.startup_startup-runtime.version": b"1.2.0\n",
 }
