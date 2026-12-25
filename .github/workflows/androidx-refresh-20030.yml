@@ -1,0 +1,164 @@
+name: MS Lens AndroidX refresh 20030
+
+on:
+  push:
+    branches:
+      - androidx-refresh-20030
+    paths:
+      - ".github/workflows/androidx-refresh-20030.yml"
+      - "ci/dependency-lab/**"
+      - "ci/binary-integration-20030/**"
+      - "ci/patchers_*.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build-androidx-refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout isolated experiment branch
+        uses: actions/checkout@v4
+        with:
+          ref: androidx-refresh-20030
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK 36
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK and build tools
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Download exact verified 20028 base APK
+        run: |
+          mkdir -p work/base/apk work/newdeps work/merged-dex work/release
+          curl --fail --location --retry 3 \
+            "https://github.com/ArtemITuser/MSLens-revive/releases/download/16.0.20729.20028/MSLens_16.0.20729.20028_SwipeRefreshLayout_1.2.0-partial_unsigned.apk" \
+            --output work/base/20028_unsigned.apk
+          echo "6836fdf34a13eb6d4c8f82edf1b693566f92a1bd0bd17af3186d24fc3ffde5f4  work/base/20028_unsigned.apk" | sha256sum --check
+          unzip -q work/base/20028_unsigned.apk -d work/base/apk
+          for n in classes.dex classes2.dex classes3.dex classes4.dex classes5.dex classes6.dex classes7.dex; do
+            test -s "work/base/apk/$n"
+          done
+
+      - name: Restore binary manifest and resource-table patchers
+        run: |
+          mkdir -p ci/patchers
+          cat ci/patchers_*.txt | base64 --decode | tar -xz -C ci/patchers
+          test -s ci/patchers/arsc_parser_reference.py
+
+      - name: Resolve current stable Android runtime dependency graph
+        run: |
+          gradle --no-daemon --stacktrace -p ci/dependency-lab :app:copyResolvedBinaries
+          test -s ci/dependency-lab/app/build/resolved-binaries/resolved-artifacts.tsv
+          cp ci/dependency-lab/app/build/resolved-binaries/resolved-artifacts.tsv work/release/RESOLVED_ANDROIDX_ARTIFACTS.tsv
+
+      - name: Extract AAR bytecode and convert to DEX
+        run: |
+          python3 ci/dependency-lab/extract_and_d8.py \
+            --resolved ci/dependency-lab/app/build/resolved-binaries \
+            --android-jar "$ANDROID_HOME/platforms/android-36/android.jar" \
+            --d8 "$ANDROID_HOME/build-tools/36.0.0/d8" \
+            --output work/newdeps
+          test -s work/newdeps/dex/androidRuntime/classes.dex
+
+      - name: Check DEX call sites and assemble full AndroidX overlay
+        run: |
+          gradle --no-daemon --stacktrace -p ci/binary-integration-20030 run \
+            --args="work/base/apk work/newdeps/dex/androidRuntime work/merged-dex"
+          test -s work/merged-dex/classes.dex
+          test -s work/merged-dex/classes7.dex
+          test -s work/merged-dex/overlay-report.txt
+          grep -q "Static DEX checks: PASS" work/merged-dex/overlay-report.txt
+
+      - name: Build unsigned 20030 APK
+        run: |
+          python3 ci/binary-integration-20030/build_20030.py \
+            --base work/base/20028_unsigned.apk \
+            --merged-dex work/merged-dex \
+            --patchers ci/patchers \
+            --output work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned_unaligned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f 4 \
+            work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned_unaligned.apk \
+            work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned.apk
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c 4 \
+            work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned.apk
+
+      - name: Run APK and binary regression checks
+        run: |
+          python3 ci/binary-integration-20030/test_build_20030.py \
+            --base work/base/20028_unsigned.apk \
+            --apk work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned.apk \
+            --overlay-report work/merged-dex/overlay-report.txt \
+            --build-script ci/binary-integration-20030/build_20030.py \
+            --aapt "$ANDROID_HOME/build-tools/36.0.0/aapt" \
+            --output work/release/BUILD_REPORT_RU.md
+          sha256sum work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned.apk \
+            > work/release/SHA256SUMS.txt
+
+      - name: Prepare release notes
+        run: |
+          cat > work/release/RELEASE_NOTES.md <<'EOF'
+          # MS Lens Revive 16.0.20729.20030 — broad AndroidX refresh
+
+          **Experimental candidate — unsigned; static checks only.**
+
+          - Exact base: 16.0.20729.20028 (SHA-256 verified).
+          - Broad replacement/addition of current stable AndroidX, Material, Dagger/Hilt and Kotlin Coroutines bytecode.
+          - Resource table, compiled resources and proprietary native libraries are preserved unchanged.
+          - SwipeRefreshLayout remains explicitly partial 1.2.0.
+          - Static DEX API resolution and APK structural checks are required to pass.
+          - No device install/run test is performed by CI. Test on the target POCO before treating this as usable.
+          - APK is unsigned. Sign with the same private key as the installed Revive build before updating it.
+          EOF
+
+      - name: Upload APK and audit evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: MSLens-16.0.20729.20030-AndroidX-Refresh
+          path: |
+            work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned.apk
+            work/release/BUILD_REPORT_RU.md
+            work/release/SHA256SUMS.txt
+            work/release/RESOLVED_ANDROIDX_ARTIFACTS.tsv
+            work/release/RELEASE_NOTES.md
+            work/merged-dex/overlay-report.txt
+            work/newdeps/d8-groups.tsv
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish experimental prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: 16.0.20729.20030
+          target_commitish: androidx-refresh-20030
+          name: "16.0.20729.20030 — broad AndroidX refresh"
+          prerelease: true
+          draft: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          body_path: work/release/RELEASE_NOTES.md
+          files: |
+            work/release/MSLens_16.0.20729.20030_AndroidX_Refresh_unsigned.apk
+            work/release/BUILD_REPORT_RU.md
+            work/release/SHA256SUMS.txt
+            work/release/RESOLVED_ANDROIDX_ARTIFACTS.tsv
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
