@@ -367,7 +367,7 @@ public final class DexOverlayBuilder20028 {
     }
 
     private void writeDexFiles(Path oldDir, Path newDir, Path outputDir) throws IOException {
-        for (int i = 1; i <= 7; i++) {
+        for (int i = 1; i <= 6; i++) {
             String name = i == 1 ? "classes.dex" : "classes" + i + ".dex";
             DexFile original = DexFileFactory.loadDexFile(oldDir.resolve(name).toFile(), Opcodes.getDefault());
             List<ClassDef> kept = new ArrayList<>();
@@ -388,7 +388,7 @@ public final class DexOverlayBuilder20028 {
 
     private void verifyUniqueTypes(Path outputDir) throws IOException {
         Set<String> seen = new LinkedHashSet<>();
-        for (int i = 1; i <= 6; i++) {
+        for (int i = 1; i <= 7; i++) {
             String name = i == 1 ? "classes.dex" : "classes" + i + ".dex";
             DexFile dex = DexFileFactory.loadDexFile(outputDir.resolve(name).toFile(), Opcodes.getDefault());
             for (ClassDef cls : dex.getClasses()) {
