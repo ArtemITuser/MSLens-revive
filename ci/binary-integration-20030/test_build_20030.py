@@ -133,7 +133,7 @@ def main() -> None:
         "WebKit 1.18.0 remains unchanged",
         "Security Crypto 1.1.0 remains unchanged",
         "CameraX 1.6.2 remains unchanged",
-        "ProfileInstaller 1.3.1, Kotlin, Coroutines and Guava remain unchanged",
+        "ProfileInstaller 1.3.1, Kotlin, Coroutines, Guava and DataStore 1.0.0 remain unchanged",
         "Four synthetic R$id constants were added only for View.setTag keys",
     ]:
         if required_note not in overlay:
@@ -151,8 +151,8 @@ def main() -> None:
         "- Build type: experimental binary DEX overlay; APK is unsigned.",
         f"- Replaced/added DEX classes: see overlay report ({len(new_dex)} DEX files in final APK).",
         f"- Updated existing version markers: {len(changed_markers)}.",
-        "- Updated stable dependency families include AppCompat/Core/Activity/Fragment/Lifecycle, RecyclerView/CoordinatorLayout/CustomView, Browser, Emoji2, SQLite, DataStore, Material, Dagger/Hilt and Jakarta Inject.",
-        "- Kotlin, Coroutines 1.9.0-RC and Guava remain unchanged because new Kotlin/Coroutines bytecode needs a D8-generated atomic forwarding helper that is not present as a standalone input class.",
+        "- Updated stable dependency families include AppCompat/Core/Activity/Fragment/Lifecycle, RecyclerView/CoordinatorLayout/CustomView, Browser, Emoji2, SQLite, Material, Dagger/Hilt and Jakarta Inject.",
+        "- Kotlin, Coroutines 1.9.0-RC, Guava and DataStore 1.0.0 remain unchanged: the refreshed DataStore 1.3.0 bytecode requires Kotlin coroutine SpillingKt absent from the baseline.",
         "- Room 2.8.5 was excluded after static compatibility checking found that old Lens paging code requires LimitOffsetDataSource.invalidate()V; Room 2.6.0 is retained unchanged.",
         "- ExifInterface 1.4.2 and Tracing 2.0.5 were already current and are preserved.",
         "- SwipeRefreshLayout remains explicitly marked 1.2.0-partial; the two legacy CircleImageView classes are retained.",

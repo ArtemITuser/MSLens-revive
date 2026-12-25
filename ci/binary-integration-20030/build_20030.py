@@ -40,8 +40,6 @@ MARKERS = {
     "META-INF/androidx.emoji2_emoji2-views-helper.version": b"1.7.0\n",
     "META-INF/androidx.sqlite_sqlite.version": b"2.7.1\n",
     "META-INF/androidx.sqlite_sqlite-framework.version": b"2.7.1\n",
-    "META-INF/androidx.datastore_datastore.version": b"1.3.0\n",
-    "META-INF/androidx.datastore_datastore-preferences.version": b"1.3.0\n",
     "META-INF/com.google.android.material_material.version": b"1.14.0\n",
     "META-INF/com.google.dagger_dagger.version": b"2.61\n",
     "META-INF/com.google.dagger_hilt-android.version": b"2.61\n",
