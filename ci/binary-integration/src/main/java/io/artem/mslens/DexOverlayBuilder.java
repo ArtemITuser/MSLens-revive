@@ -302,9 +302,11 @@ public final class DexOverlayBuilder {
     }
 
     private void checkTypeReference(String caller, String type, List<String> errors) {
-        if (isPrimitive(type) || isPlatform(type)) return;
-        if (overlay.containsKey(type)) return;
-        if (oldClasses.containsKey(type) && !removeFromOld.contains(type)) return;
+        String component = type;
+        while (component.startsWith("[")) component = component.substring(1);
+        if (isPrimitive(component) || isPlatform(component)) return;
+        if (overlay.containsKey(component)) return;
+        if (oldClasses.containsKey(component) && !removeFromOld.contains(component)) return;
         errors.add(caller + " -> unresolved type " + type);
     }
 
@@ -320,6 +322,9 @@ public final class DexOverlayBuilder {
                 || type.startsWith("Lorg/xml/")
                 || type.startsWith("Lorg/w3c/")
                 || type.startsWith("Lorg/xmlpull/")
+                || type.startsWith("Lorg/json/")
+                || type.startsWith("Lorg/apache/")
+                || type.startsWith("Lorg/ietf/")
                 || type.startsWith("Lsun/")
                 || type.startsWith("Lj$/");
     }
